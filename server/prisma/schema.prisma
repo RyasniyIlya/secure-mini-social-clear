@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  admin
+  moderator
+  manager
+  guest
+}
+
+enum PostType {
+  text
+  image
+  poll
+}
+
+enum ReactionType {
+  like
+  love
+  fire
+  sad
+}
+
+model User {
+  id           String   @id
+  name         String
+  username     String   @unique
+  passwordHash String
+  role         UserRole @default(guest)
+  avatarUrl    String?
+  isOnline     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
+
+  posts     Post[]
+  comments  Comment[]
+  reactions Reaction[]
+  pollVotes PollVote[]
+  sessions  Session[]
+}
+
+model Session {
+  id        String   @id
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Post {
+  id        String   @id
+  type      PostType
+  authorId  String
+  createdAt DateTime @default(now())
+
+  content   String?
+  imageUrl  String?
+  caption   String?
+  question  String?
+  options   String[] @default([])
+
+  author    User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments  Comment[]
+  reactions Reaction[]
+  pollVotes PollVote[]
+
+  @@index([authorId])
+  @@index([createdAt])
+}
+
+model Comment {
+  id        String   @id
+  postId    String
+  authorId  String
+  text      String
+  createdAt DateTime @default(now())
+
+  post      Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@index([authorId])
+}
+
+model Reaction {
+  id     String       @id
+  postId String
+  userId String
+  type   ReactionType
+
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([postId])
+  @@index([userId])
+}
+
+
+model PollVote {
+  id          String   @id
+  postId      String
+  userId      String
+  optionIndex Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  post        Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([postId])
+  @@index([userId])
+}
